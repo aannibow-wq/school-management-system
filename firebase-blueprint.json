@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "user": {
+      "title": "User",
+      "description": "User profile with role-based access",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "teacher", "student"] },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" }
+      },
+      "required": ["email", "role"]
+    },
+    "student": {
+      "title": "Student",
+      "description": "Student record",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "studentId": { "type": "string" },
+        "classId": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "studentId", "classId", "email"]
+    },
+    "teacher": {
+      "title": "Teacher",
+      "description": "Teacher record",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "subject": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "subject"]
+    },
+    "class": {
+      "title": "Class",
+      "description": "School class (e.g., S1, S2)",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
+    },
+    "attendance": {
+      "title": "Attendance",
+      "description": "Daily attendance record",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "classId": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "status": { "type": "string", "enum": ["present", "absent"] },
+        "recordedBy": { "type": "string" }
+      },
+      "required": ["studentId", "classId", "date", "status"]
+    },
+    "result": {
+      "title": "Result",
+      "description": "Student marks for a subject",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "classId": { "type": "string" },
+        "marks": { "type": "number" },
+        "totalMarks": { "type": "number" },
+        "subject": { "type": "string" },
+        "date": { "type": "string", "format": "date" }
+      },
+      "required": ["studentId", "classId", "marks", "subject"]
+    },
+    "fee": {
+      "title": "Fee",
+      "description": "Student fee record",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "amount": { "type": "number" },
+        "type": { "type": "string", "enum": ["tuition", "library", "exam", "other"] },
+        "status": { "type": "string", "enum": ["paid", "pending", "overdue"] },
+        "date": { "type": "string", "format": "date" }
+      },
+      "required": ["studentId", "amount", "type", "status"]
+    },
+    "timetable": {
+      "title": "Timetable",
+      "description": "Class schedule",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string" },
+        "day": { "type": "string", "enum": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] },
+        "subject": { "type": "string" },
+        "startTime": { "type": "string" },
+        "endTime": { "type": "string" },
+        "teacherId": { "type": "string" }
+      },
+      "required": ["classId", "day", "subject", "startTime", "endTime"]
+    },
+    "notification": {
+      "title": "Notification",
+      "description": "School announcements",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "target": { "type": "string", "enum": ["all", "teachers", "students"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "senderId": { "type": "string" }
+      },
+      "required": ["title", "content", "target", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "user",
+      "description": "All system users"
+    },
+    "/students/{studentId}": {
+      "schema": "student",
+      "description": "All students"
+    },
+    "/teachers/{teacherId}": {
+      "schema": "teacher",
+      "description": "All teachers"
+    },
+    "/classes/{classId}": {
+      "schema": "class",
+      "description": "School classes"
+    },
+    "/attendance/{attendanceId}": {
+      "schema": "attendance",
+      "description": "Daily attendance records"
+    },
+    "/results/{resultId}": {
+      "schema": "result",
+      "description": "Examination results"
+    },
+    "/fees/{feeId}": {
+      "schema": "fee",
+      "description": "Financial records"
+    },
+    "/timetables/{timetableId}": {
+      "schema": "timetable",
+      "description": "Class schedules"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "notification",
+      "description": "Announcements"
+    }
+  }
+}

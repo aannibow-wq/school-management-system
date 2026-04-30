@@ -1,0 +1,189 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'aannibow@gmail.com' ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function isTeacher() {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+    }
+
+    function isStudent() {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'student';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validations ---
+    function isValidStudent(data) {
+      return data.keys().hasAll(['name', 'studentId', 'classId', 'email', 'createdAt']) &&
+             data.keys().size() == 5 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.studentId is string && data.studentId.size() <= 50 &&
+             data.classId is string && isValidId(data.classId) &&
+             data.email is string && data.email.size() <= 200 &&
+             data.createdAt is string;
+    }
+
+    function isValidTeacher(data) {
+      return data.keys().hasAll(['name', 'subject', 'createdAt']) &&
+             data.keys().size() == 3 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.subject is string && data.subject.size() <= 100 &&
+             data.createdAt is string;
+    }
+
+    function isValidClass(data) {
+      return data.keys().hasAll(['name', 'createdAt']) &&
+             data.keys().size() == 2 &&
+             data.name is string && data.name.size() <= 50 &&
+             data.createdAt is string;
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['studentId', 'classId', 'date', 'status', 'recordedBy']) &&
+             data.keys().size() == 5 &&
+             isValidId(data.studentId) &&
+             isValidId(data.classId) &&
+             data.date is string &&
+             data.status in ['present', 'absent'] &&
+             data.recordedBy == request.auth.uid;
+    }
+
+    function isValidResult(data) {
+      return data.keys().hasAll(['studentId', 'classId', 'marks', 'totalMarks', 'subject', 'date']) &&
+             data.keys().size() == 6 &&
+             isValidId(data.studentId) &&
+             isValidId(data.classId) &&
+             data.marks is number &&
+             data.totalMarks is number &&
+             data.subject is string &&
+             data.date is string;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['title', 'content', 'target', 'createdAt', 'senderId']) &&
+             data.keys().size() == 5 &&
+             data.title is string && data.title.size() <= 200 &&
+             data.content is string && data.content.size() <= 5000 &&
+             data.target in ['all', 'teachers', 'students'] &&
+             data.createdAt is string &&
+             data.senderId == request.auth.uid;
+    }
+
+    function isValidFee(data) {
+      return data.keys().hasAll(['studentId', 'amount', 'type', 'status', 'date']) &&
+             data.keys().size() == 5 &&
+             isValidId(data.studentId) &&
+             data.amount is number &&
+             data.type in ['tuition', 'library', 'exam', 'other'] &&
+             data.status in ['paid', 'pending', 'overdue'] &&
+             data.date is string;
+    }
+
+    function isValidTimetable(data) {
+      return data.keys().hasAll(['classId', 'day', 'subject', 'startTime', 'endTime', 'teacherId']) &&
+             data.keys().size() == 6 &&
+             isValidId(data.classId) &&
+             data.day in ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'] &&
+             data.subject is string &&
+             data.startTime is string &&
+             data.endTime is string &&
+             (data.teacherId == '' || isValidId(data.teacherId));
+    }
+
+    // --- Matches ---
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /students/{studentId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidStudent(incoming());
+      allow update: if isAdmin() && isValidStudent(incoming()) && 
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin();
+    }
+
+    match /teachers/{teacherId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidTeacher(incoming());
+      allow update: if isAdmin() && isValidTeacher(incoming()) &&
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin();
+    }
+
+    match /classes/{classId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidClass(incoming());
+      allow update: if isAdmin() && isValidClass(incoming()) &&
+                    incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin();
+    }
+
+    match /attendance/{attendanceId} {
+      allow read: if isSignedIn();
+      allow create: if (isAdmin() || isTeacher()) && isValidAttendance(incoming());
+      allow update: if (isAdmin() || isTeacher()) && isValidAttendance(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /results/{resultId} {
+      allow read: if isSignedIn();
+      allow create: if (isAdmin() || isTeacher()) && isValidResult(incoming());
+      allow update: if (isAdmin() || isTeacher()) && isValidResult(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /fees/{feeId} {
+      allow read: if isSignedIn() && (
+        request.auth.token.email == 'aannibow@gmail.com' || 
+        resource.data.studentId == request.auth.uid
+      );
+      allow create: if isAdmin() && isValidFee(incoming());
+      allow update: if isAdmin() && isValidFee(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /timetables/{timetableId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidTimetable(incoming());
+      allow update: if isAdmin() && isValidTimetable(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() && isValidNotification(incoming());
+      allow update: if isAdmin() && isValidNotification(incoming());
+      allow delete: if isAdmin();
+    }
+  }
+}
